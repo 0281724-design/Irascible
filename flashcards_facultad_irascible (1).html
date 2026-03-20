@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flashcards — Facultad Irascible</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f4f2ee;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+  #app {
+    background: #fff;
+    border-radius: 20px;
+    padding: 2rem;
+    max-width: 600px;
+    width: 100%;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.09);
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .title { font-size: 17px; font-weight: 600; color: #1a1a1a; }
+  .subtitle { font-size: 12px; color: #888; font-weight: 400; }
+  .stats { display: flex; gap: 8px; }
+  .stat { background: #f4f2ee; border-radius: 8px; padding: 5px 12px; font-size: 13px; color: #666; }
+  .stat span { font-weight: 600; color: #1a1a1a; }
+
+  .progress-bar { background: #eee; border-radius: 99px; height: 6px; margin-bottom: 1.5rem; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #7F77DD, #534AB7); transition: width 0.4s ease; }
+
+  .question-card {
+    background: #fff;
+    border: 1.5px solid #e8e6f0;
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    text-align: center;
+  }
+  .q-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #7F77DD; margin-bottom: 10px; }
+  .q-text { font-size: 17px; font-weight: 600; color: #1a1a1a; line-height: 1.45; }
+
+  .options-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1rem; }
+  .option-btn {
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1.5px solid #e0ddf5;
+    background: #faf9ff;
+    color: #333;
+    text-align: left;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    line-height: 1.4;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .option-btn:hover:not(:disabled) { background: #f0eeff; border-color: #AFA9EC; }
+  .option-btn:active:not(:disabled) { transform: scale(0.99); }
+  .option-btn:disabled { cursor: default; }
+  .option-btn.correct { background: #f0faf6; border-color: #5DCAA5; color: #0F6E56; }
+  .option-btn.wrong { background: #fff4f0; border-color: #F0997B; color: #993C1D; }
+  .option-btn.reveal-correct { background: #f0faf6; border-color: #5DCAA5; color: #0F6E56; }
+  .opt-letter { font-weight: 700; font-size: 13px; min-width: 20px; color: #7F77DD; padding-top: 1px; }
+  .option-btn.correct .opt-letter, .option-btn.reveal-correct .opt-letter { color: #0F6E56; }
+  .option-btn.wrong .opt-letter { color: #993C1D; }
+
+  .feedback { text-align: center; font-size: 13px; min-height: 20px; margin-bottom: 0.5rem; font-weight: 500; }
+  .feedback.correct-fb { color: #0F6E56; }
+  .feedback.wrong-fb { color: #993C1D; }
+
+  .combo-msg { text-align: center; font-size: 13px; color: #aaa; margin-bottom: 0.5rem; min-height: 18px; }
+  .combo-msg .fire { color: #BA7517; font-weight: 700; }
+
+  .next-btn {
+    display: none;
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    background: #534AB7;
+    color: #fff;
+    transition: background 0.15s, transform 0.1s;
+    margin-bottom: 0.5rem;
+  }
+  .next-btn:hover { background: #3C3489; }
+  .next-btn:active { transform: scale(0.98); }
+  .next-btn.visible { display: block; }
+
+  .result-screen { display: none; text-align: center; padding: 1rem 0.5rem 0.5rem; }
+  .result-screen.visible { display: block; }
+  .result-emoji { font-size: 52px; margin-bottom: 1rem; }
+  .result-score { font-size: 40px; font-weight: 700; color: #1a1a1a; margin-bottom: 0.4rem; }
+  .result-msg { font-size: 15px; color: #666; margin-bottom: 1.5rem; }
+  .result-details { display: flex; justify-content: center; gap: 12px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .detail-chip { background: #f4f2ee; border-radius: 10px; padding: 8px 16px; font-size: 13px; color: #666; }
+  .detail-chip span { font-weight: 700; color: #1a1a1a; }
+  .btn-restart { padding: 11px 32px; background: #534AB7; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+  .btn-restart:hover { background: #3C3489; }
+
+  @media (max-width: 480px) {
+    #app { padding: 1.25rem; }
+    .q-text { font-size: 15px; }
+    .option-btn { font-size: 13px; padding: 11px 13px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="main">
+    <div class="header">
+      <div>
+        <div class="title">Facultad Irascible</div>
+        <div class="subtitle">Elige la respuesta correcta</div>
+      </div>
+      <div class="stats">
+        <div class="stat">Puntos: <span id="score">0</span></div>
+        <div class="stat"><span id="current">1</span>/<span id="total">12</span></div>
+      </div>
+    </div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress" style="width:0%"></div>
+    </div>
+
+    <div class="question-card">
+      <div class="q-label">Pregunta</div>
+      <div class="q-text" id="question"></div>
+    </div>
+
+    <div class="options-grid" id="optionsGrid"></div>
+
+    <div class="feedback" id="feedback"></div>
+    <div class="combo-msg" id="comboMsg"></div>
+    <button class="next-btn" id="nextBtn" onclick="nextCard()">Siguiente →</button>
+  </div>
+
+  <div class="result-screen" id="result">
+    <div class="result-emoji" id="resultEmoji"></div>
+    <div class="result-score" id="finalScore"></div>
+    <div class="result-msg" id="resultMsg"></div>
+    <div class="result-details">
+      <div class="detail-chip">✓ Correctas: <span id="correctCount">0</span></div>
+      <div class="detail-chip">✗ Incorrectas: <span id="wrongCount">0</span></div>
+      <div class="detail-chip">Racha máx: <span id="maxCombo">0</span></div>
+    </div>
+    <button class="btn-restart" onclick="restart()">Jugar de nuevo</button>
+  </div>
+
+</div>
+
+<script>
+const cards = [
+  {
+    q: "¿Qué es la facultad irascible?",
+    a: "La parte de las emociones que impulsa a reaccionar ante obstáculos y dificultades.",
+    opts: [
+      "La parte de las emociones que impulsa a reaccionar ante obstáculos y dificultades.",
+      "La capacidad de sentir atracción por cosas agradables.",
+      "La habilidad de razonar ante situaciones complejas.",
+      "La tendencia a evitar problemas o peligros."
+    ]
+  },
+  {
+    q: "¿Qué hace la facultad concupiscible?",
+    a: "Genera atracción hacia lo que nos gusta y rechazo hacia lo que nos desagrada.",
+    opts: [
+      "Nos da fuerza para enfrentar peligros.",
+      "Genera atracción hacia lo que nos gusta y rechazo hacia lo que nos desagrada.",
+      "Nos impulsa a buscar justicia cuando nos hacen daño.",
+      "Nos ayuda a planificar ante situaciones difíciles."
+    ]
+  },
+  {
+    q: "¿Cómo complementa la facultad irascible a la concupiscible?",
+    a: "Da fuerza emocional para seguir buscando lo deseado cuando hay obstáculos.",
+    opts: [
+      "La reemplaza cuando los deseos son muy intensos.",
+      "Reduce los deseos para evitar frustraciones.",
+      "Da fuerza emocional para seguir buscando lo deseado cuando hay obstáculos.",
+      "Transforma deseos en metas racionales."
+    ]
+  },
+  {
+    q: "¿Qué emoción aparece cuando alguien cree que puede lograr algo difícil?",
+    a: "La esperanza.",
+    opts: [
+      "La audacia.",
+      "La ira.",
+      "El temor.",
+      "La esperanza."
+    ]
+  },
+  {
+    q: "¿Qué es la desesperación dentro de la facultad irascible?",
+    a: "La creencia de que ya no es posible lograr algo, lo que lleva a dejar de intentarlo.",
+    opts: [
+      "El miedo intenso ante un peligro inminente.",
+      "La creencia de que ya no es posible lograr algo, lo que lleva a dejar de intentarlo.",
+      "El enojo por no haber logrado algo a tiempo.",
+      "La tristeza profunda ante una pérdida."
+    ]
+  },
+  {
+    q: "¿Qué permite la audacia o valentía?",
+    a: "Actuar y enfrentar retos o peligros aunque se tenga miedo.",
+    opts: [
+      "Evitar situaciones de riesgo innecesario.",
+      "Sentir calma ante los problemas.",
+      "Actuar y enfrentar retos o peligros aunque se tenga miedo.",
+      "Analizar los peligros antes de actuar."
+    ]
+  },
+  {
+    q: "¿Para qué sirve el temor como emoción de la facultad irascible?",
+    a: "Para protegernos y actuar con cuidado ante situaciones de riesgo.",
+    opts: [
+      "Para paralizarnos y evitar cualquier acción.",
+      "Para motivarnos a buscar lo que deseamos.",
+      "Para recordar experiencias negativas del pasado.",
+      "Para protegernos y actuar con cuidado ante situaciones de riesgo."
+    ]
+  },
+  {
+    q: "¿Qué impulsa la ira como emoción irascible?",
+    a: "Defenderse o reclamar lo correcto cuando alguien actuó de forma injusta.",
+    opts: [
+      "Buscar la calma y la reconciliación.",
+      "Alejarse de personas que nos hacen daño.",
+      "Defenderse o reclamar lo correcto cuando alguien actuó de forma injusta.",
+      "Reflexionar sobre las consecuencias de nuestras acciones."
+    ]
+  },
+  {
+    q: "¿Por qué es necesaria la facultad irascible?",
+    a: "Porque sin ella las personas se rendirían fácilmente ante las dificultades.",
+    opts: [
+      "Porque sin ella no podríamos sentir emociones positivas.",
+      "Porque sin ella las personas se rendirían fácilmente ante las dificultades.",
+      "Porque es la única fuente de motivación humana.",
+      "Porque regula las emociones de la facultad concupiscible."
+    ]
+  },
+  {
+    q: "¿Cuál de estos es un ejemplo de la facultad irascible en acción?",
+    a: "Un estudiante que sigue esforzándose aunque el examen sea muy difícil.",
+    opts: [
+      "Sentir hambre al ver tu comida favorita.",
+      "Alegrarse al recibir un regalo inesperado.",
+      "Un estudiante que sigue esforzándose aunque el examen sea muy difícil.",
+      "Preferir una película sobre otra."
+    ]
+  },
+  {
+    q: "¿Cuáles son las 5 emociones principales de la facultad irascible?",
+    a: "Esperanza, desesperación, audacia, temor e ira.",
+    opts: [
+      "Alegría, tristeza, miedo, asco y sorpresa.",
+      "Esperanza, desesperación, audacia, temor e ira.",
+      "Amor, odio, envidia, orgullo y vergüenza.",
+      "Valentía, paz, estrés, felicidad y ansiedad."
+    ]
+  },
+  {
+    q: "¿Qué ocurriría si solo existiera la facultad concupiscible?",
+    a: "Las personas se rendirían ante los obstáculos porque solo reaccionarían a lo que les gusta o disgusta.",
+    opts: [
+      "Las personas serían más racionales en sus decisiones.",
+      "Las emociones desaparecerían con el tiempo.",
+      "Las personas se rendirían ante los obstáculos porque solo reaccionarían a lo que les gusta o disgusta.",
+      "La gente buscaría el placer sin importar las consecuencias."
+    ]
+  }
+];
+
+const LETTERS = ['A', 'B', 'C', 'D'];
+let deck = [], idx = 0, score = 0, combo = 0, maxCombo = 0;
+let counts = { correct: 0, wrong: 0 };
+let answered = false;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function shuffleOpts(card) {
+  return { q: card.q, a: card.a, opts: shuffle(card.opts) };
+}
+
+function start() {
+  deck = shuffle(cards).map(shuffleOpts);
+  idx = 0; score = 0; combo = 0; maxCombo = 0; answered = false;
+  counts = { correct: 0, wrong: 0 };
+  document.getElementById('result').classList.remove('visible');
+  document.getElementById('main').style.display = '';
+  document.getElementById('total').textContent = deck.length;
+  loadCard();
+  updateStats();
+}
+
+function loadCard() {
+  answered = false;
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('comboMsg').innerHTML = '';
+  document.getElementById('nextBtn').classList.remove('visible');
+  document.getElementById('question').textContent = deck[idx].q;
+  document.getElementById('current').textContent = idx + 1;
+  document.getElementById('progress').style.width = (idx / deck.length * 100) + '%';
+
+  const grid = document.getElementById('optionsGrid');
+  grid.innerHTML = '';
+  deck[idx].opts.forEach(function(opt, i) {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerHTML = '<span class="opt-letter">' + LETTERS[i] + '</span><span>' + opt + '</span>';
+    btn.onclick = function() { selectAnswer(opt, btn); };
+    grid.appendChild(btn);
+  });
+}
+
+function selectAnswer(chosen, btn) {
+  if (answered) return;
+  answered = true;
+  const correct = deck[idx].a;
+  const allBtns = document.querySelectorAll('.option-btn');
+  allBtns.forEach(function(b) { b.disabled = true; });
+
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+    const bonus = combo >= 3 ? Math.floor(combo / 3) * 5 : 0;
+    score += 20 + bonus;
+    counts.correct++;
+    document.getElementById('feedback').textContent = '¡Correcto! +' + (20 + bonus) + ' pts';
+    document.getElementById('feedback').className = 'feedback correct-fb';
+    if (combo >= 3) {
+      document.getElementById('comboMsg').innerHTML = '<span class="fire">Racha de ' + combo + '! +' + bonus + ' bonus</span>';
+    } else if (combo > 1) {
+      document.getElementById('comboMsg').innerHTML = '<span style="color:#aaa">Racha: ' + combo + '</span>';
+    }
+  } else {
+    btn.classList.add('wrong');
+    combo = 0;
+    counts.wrong++;
+    document.getElementById('feedback').textContent = 'Incorrecto — la respuesta correcta era:';
+    document.getElementById('feedback').className = 'feedback wrong-fb';
+    allBtns.forEach(function(b) {
+      if (b.querySelector('span:last-child').textContent === correct) {
+        b.classList.add('reveal-correct');
+      }
+    });
+  }
+  updateStats();
+  document.getElementById('nextBtn').classList.add('visible');
+}
+
+function nextCard() {
+  idx++;
+  if (idx >= deck.length) { showResult(); }
+  else { loadCard(); }
+}
+
+function updateStats() {
+  document.getElementById('score').textContent = score;
+}
+
+function showResult() {
+  document.getElementById('main').style.display = 'none';
+  document.getElementById('result').classList.add('visible');
+  const pct = counts.correct / deck.length;
+  let emoji, msg;
+  if (pct >= 0.9) { emoji = '🏆'; msg = '¡Excelente dominio del tema!'; }
+  else if (pct >= 0.7) { emoji = '💪'; msg = '¡Muy bien! Repasa un par de conceptos.'; }
+  else if (pct >= 0.5) { emoji = '📚'; msg = 'Buen intento, sigue repasando.'; }
+  else { emoji = '🔄'; msg = 'Hay que estudiar un poco más. ¡Tú puedes!'; }
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('finalScore').textContent = score + ' pts';
+  document.getElementById('resultMsg').textContent = msg;
+  document.getElementById('correctCount').textContent = counts.correct;
+  document.getElementById('wrongCount').textContent = counts.wrong;
+  document.getElementById('maxCombo').textContent = maxCombo;
+  document.getElementById('progress').style.width = '100%';
+}
+
+function restart() { start(); }
+
+start();
+</script>
+</body>
+</html>
